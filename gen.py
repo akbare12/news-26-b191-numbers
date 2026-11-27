@@ -5,7 +5,10 @@ Genre: newspaper front page (not infographic). Palette cream/navy/red/gold.
 Canvas 1024x1024. All text is drawn from the verified 26 Nov 2026 canon.
 No truncation anywhere: every deck uses word wrap with full sentences.
 """
+import itertools
+import math
 import os
+import re
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1024, 1024
@@ -68,24 +71,50 @@ NUMBERS = [
     ("$93.8", "BRENT A BARREL"),
 ]
 
-# region counts computed from STORIES below; must sum to the story total
-REGIONS = [
-    ("NORTH AMERICA", 8, (46, 90, 140)),
-    ("EUROPE", 11, (120, 70, 110)),
-    ("MIDDLE EAST", 5, (178, 90, 50)),
-    ("ASIA", 7, (176, 141, 60)),
-    ("AFRICA", 1, (90, 130, 90)),
-    ("OCEANIA", 2, (60, 140, 140)),
-    ("GLOBAL", 4, (110, 110, 110)),
+# region of every story, in story order (3 heroes + 10 cards + 25 ALSO).
+# Recounted from the final story list, 26 Nov 2026:
+# NA 7 (Macy's, Trump GDP probe, Kushner, Bitcoin funds, Philly parade,
+# Nvidia shares, Wall St); EU 11 (Gukesh, Kyiv, UK migration, Russia
+# budget, German plot, Merz, Norse, Poundland, Spain, Ukraine drones,
+# STOXX); ME 6 (Hormuz claim, Gaza, bribery case, Saudi strikes, Iraq PM,
+# Eisenkot); ASIA 7 (Mumbai, Bogor, Kim, Nvidia halt, Bangkok, Schaeffler
+# India, Malaysia-Google); AFRICA 1 (Kenya); OCEANIA 2 (Australia-Fiji,
+# QBE); GLOBAL 4 (US-Qatar-Venezuela, Copernicus, SpaceX FCC nod, gold).
+STORY_REGIONS = (
+    ["NORTH AMERICA", "MIDDLE EAST", "EUROPE"]
+    + ["ASIA", "MIDDLE EAST", "EUROPE", "ASIA", "MIDDLE EAST", "ASIA",
+       "ASIA", "EUROPE", "EUROPE", "ASIA"]
+    + ["EUROPE", "NORTH AMERICA", "MIDDLE EAST", "MIDDLE EAST",
+       "OCEANIA", "GLOBAL", "ASIA", "OCEANIA", "MIDDLE EAST", "EUROPE",
+       "EUROPE", "EUROPE", "ASIA", "AFRICA", "NORTH AMERICA", "GLOBAL",
+       "GLOBAL", "NORTH AMERICA", "EUROPE", "NORTH AMERICA", "EUROPE",
+       "GLOBAL", "NORTH AMERICA", "EUROPE", "NORTH AMERICA"]
+)
+REGION_STYLE = [
+    ("NORTH AMERICA", (46, 90, 140)),
+    ("EUROPE", (120, 70, 110)),
+    ("MIDDLE EAST", (178, 90, 50)),
+    ("ASIA", (176, 141, 60)),
+    ("AFRICA", (90, 130, 90)),
+    ("OCEANIA", (60, 140, 140)),
+    ("GLOBAL", (110, 110, 110)),
 ]
+REGIONS = [(name, STORY_REGIONS.count(name), col)
+           for name, col in REGION_STYLE]
 
+# THE DAY IN UTC: every item carries its real UTC time, verified
+# 26 Nov 2026. 04:00 = 09:30 IST CM tribute at Gateway of India;
+# 06:00 = 08:00 Kyiv Air Force count (87 drones down); 07:45 = 14:45 ICT
+# Bangchak depot blast (Reuters: 0745 GMT); 09:30 = ONS release 9:30 AM
+# GMT; 14:00 = 15:00 CET FIDE Game 3 start; 15:00 = 10:00 EST NWS High
+# Wind Warning in effect (10 AM EST = 15:00 UTC).
 UTC_ITEMS = [
-    "10:00 NYC wind warning",
-    "08:30 ET Parade Sat",
-    "Gukesh draws Game 3",
-    "Mumbai marks 26/11",
-    "Brent $93.8",
-    "UK migration 77,000",
+    "04:00 Mumbai 26/11",
+    "06:00 Kyiv 87 down",
+    "07:45 Bangkok blast",
+    "09:30 UK migration",
+    "14:00 Gukesh Game 3",
+    "15:00 NYC wind",
 ]
 
 HERO_DECK_HORMUZ = (
@@ -144,10 +173,10 @@ CARDS = [
      "head": "KIM TOURS NUCLEAR PLANT",
      "deck": "North Korea urges wider use of tactical arms.",
      "src": "KCNA / AP"},
-    {"num": "10", "tag": "C", "scene": "satellite",
-     "head": "FCC CLEARS 1M SPACE DATA SATELLITES",
-     "deck": "SpaceX orbital compute plan approved 25 Nov.",
-     "src": "NPR / BBC"},
+    {"num": "10", "tag": "R", "scene": "chip",
+     "head": "NVIDIA HALTS AI SERVER SHIPMENTS",
+     "deck": "Nvidia halts AI server shipments to four Asian nations.",
+     "src": "Reuters / FT"},
     {"num": "11", "tag": "C", "scene": "chartdown",
      "head": "UK MIGRATION FALLS TO 77,000",
      "deck": "Lowest net migration since 1997, ONS says.",
@@ -155,7 +184,7 @@ CARDS = [
     {"num": "12", "tag": "R", "scene": "chartup",
      "head": "RUSSIA PASSES RECORD MILITARY BUDGET",
      "deck": "Biggest post-Soviet defence budget approved.",
-     "src": "10things.news"},
+     "src": "Reuters"},
     {"num": "13", "tag": "C", "scene": "depot",
      "head": "BANGKOK OIL DEPOT BLAST HURTS 7",
      "deck": "Fire at depot contained in about 30 minutes.",
@@ -171,22 +200,21 @@ ALSO = [
     "US, Qatar aid Venezuela arrears deal [R]",
     "Schaeffler sells India stake, $330m [C]",
     "QBE premiums rise 9% in nine months [C]",
-    "Eisenkot seals first coalition deal [R]",
-    "Merz: Russia aims beyond Ukraine [R]",
+    "Eisenkot seals first coalition deal [R] 25 Nov",
+    "Merz: Russia aims beyond Ukraine [R] 25 Nov",
     "Norse Atlantic halts all flights [R]",
-    "Poundland collapses; 11,000 jobs [C]",
-    "Malaysia sues Google for $146m [C]",
+    "Poundland in administration [CL] 25 Nov",
+    "Malaysia sues Google $146m [CL] 25 Nov",
     "Kenya court halts US Ebola facility [C]",
     "Kushner hails Putin as significant [R]",
     "Copernicus: longest stretch above 2C [C]",
-    "Nvidia halts AI servers to 4 nations [R]",
-    "US Bitcoin funds hit record $4.94bn [R]",
+    "SpaceX FCC nod for 1m modules [CL] 25 Nov",
+    "US Bitcoin funds record $4.94bn outflows [R]",
     "Spain heads to snap election Sunday [C]",
     "Philly parade cancelled in storm [C]",
-    "Ukraine drones hit 5 jets in Russia [R]",
+    "Ukraine drones hit 5 jets in Russia [R] 25 Nov",
     "Gold falls to $3,572 an ounce [C]",
-    "Nvidia shares fall 3.91% to $149.30 [C]",
-    "STOXX 600 rebounds 1.6% on tariffs [C]",
+    "Nvidia shares fall 3.91% to $149.30 [C]",    "STOXX 600 rebounds 1.6% on tariffs [C]",
     "Wall St shut; futures rise 0.5% [C]",
 ]
 
@@ -200,18 +228,27 @@ DATE_CHECK = [
     ("UK energy cap +26%", "25 Nov"),
 ]
 
-# pins: number -> (city label, lon, lat). Coordinates checked against the city.
+# pins: (story number, city label, lon, lat, badge pixel x, badge pixel y).
+# Badge numbers ARE story numbers (no pin for 10: the Nvidia halt spans
+# four nations). Badge pixels are integer map coords; a badge offset from
+# its true spot gets a leader line to a dot at the true spot. Positions
+# were solved so every badge centre sits on drawn land, every pair of
+# badge centres is >= 2*8+2 px apart, every leader line clears every other
+# badge by >= 9 px, and every badge sits whole inside the map panel.
+# Jerusalem (8) is offset from Gaza (5) with a leader line, as required.
 PINS = [
-    (1, "NEW YORK", -74.00, 40.71),
-    (2, "MUMBAI", 72.83, 19.08),
-    (3, "GENEVA", 6.14, 46.20),
-    (4, "GAZA", 34.45, 31.42),
-    (5, "KYIV", 30.52, 50.45),
-    (6, "BOGOR", 106.79, -6.60),
-    (7, "BANGKOK", 100.50, 13.76),
-    (8, "COLOGNE", 6.96, 50.94),
-    (9, "LONDON", -0.13, 51.51),
-    (10, "MOSCOW", 37.62, 55.76),
+    (1, "NEW YORK", -74.00, 40.71, 119, 818),
+    (2, "HORMUZ", 56.3, 26.5, 222, 816),
+    (3, "GENEVA", 6.14, 46.20, 175, 827),
+    (4, "MUMBAI", 72.83, 19.08, 237, 830),
+    (5, "GAZA", 34.45, 31.42, 194, 834),
+    (6, "KYIV", 30.52, 50.45, 198, 814),
+    (7, "BOGOR", 106.79, -6.60, 269, 853),
+    (8, "JERUSALEM", 35.2, 31.8, 203, 853),
+    (9, "YONGBYON", 125.5, 39.8, 278, 818),
+    (11, "LONDON", -0.13, 51.51, 175, 807),
+    (12, "MOSCOW", 37.62, 55.76, 216, 835),
+    (13, "BANGKOK", 100.50, 13.76, 258, 833),
 ]
 
 BANNED = [
@@ -353,6 +390,24 @@ def scene_atom(w, h):
     return img
 
 
+def scene_chip(w, h):
+    img, d = art_layer(w, h)
+    d.rectangle([0, 0, w, h], fill=(24, 48, 44))
+    for yy in [6, h - 8]:
+        d.line([4, yy, w - 4, yy], fill=(60, 110, 95), width=2)
+    d.rectangle([w * 0.28, h * 0.20, w * 0.72, h * 0.84],
+                fill=(176, 141, 60), outline=(120, 90, 30), width=2)
+    d.rectangle([w * 0.38, h * 0.32, w * 0.62, h * 0.72],
+                fill=(30, 30, 34))
+    for i in range(4):
+        x = w * (0.34 + i * 0.11)
+        d.line([x, h * 0.20, x, h * 0.10], fill=(200, 200, 200), width=2)
+        d.line([x, h * 0.84, x, h * 0.94], fill=(200, 200, 200), width=2)
+    d.rectangle([w * 0.30, h * 0.44, w * 0.70, h * 0.58],
+                fill=(178, 34, 34))
+    return img
+
+
 def scene_satellite(w, h):
     img, d = art_layer(w, h)
     d.rectangle([0, 0, w, h], fill=(16, 24, 48))
@@ -410,7 +465,7 @@ SCENES = {
     "balloon": scene_balloon, "tanker": scene_tanker, "chess": scene_chess,
     "memorial": scene_memorial, "gaza": scene_gaza, "kyiv": scene_kyiv,
     "bogor": scene_bogor, "court": scene_court, "atom": scene_atom,
-    "satellite": scene_satellite, "chartdown": scene_chartdown,
+    "satellite": scene_satellite, "chip": scene_chip, "chartdown": scene_chartdown,
     "chartup": scene_chartup, "depot": scene_depot,
 }
 
@@ -432,10 +487,17 @@ CONTINENTS = [
      (140, 72), (160, 70), (170, 66), (160, 60), (155, 55), (140, 45),
      (130, 40), (125, 35), (120, 30), (110, 20), (105, 10), (100, 8),
      (95, 15), (90, 22), (85, 20), (80, 10), (75, 8), (70, 20),
-     (60, 25), (55, 26), (50, 29), (45, 30), (40, 35), (35, 40)],
+     (60, 25), (55, 26), (50, 29), (44, 29), (38, 30), (34, 30.5),
+     (31, 31), (31, 36), (35, 40)],
     [(114, -22), (122, -14), (132, -12), (142, -11), (148, -20),
      (153, -27), (150, -37), (140, -38), (130, -32), (122, -34),
      (115, -35)],
+    # small blobs the coarse polygons miss: Britain (London pin) and
+    # Java (Bogor pin). Levant bulge above puts Gaza/Jerusalem on land.
+    [(-5, 50), (-5, 54), (-3, 58), (-1, 58), (0, 54), (1, 51),
+     (-1, 50)],
+    [(105, -5.5), (108, -5.5), (112, -6.5), (114, -7), (112, -8.5),
+     (108, -8), (105, -7)],
 ]
 
 # ---------------------------------------------------------------- render
@@ -455,9 +517,13 @@ def all_content_strings():
 def check_content():
     total = len(HEROES) + len(CARDS) + len(ALSO)
     assert total == 38, total
+    assert len(STORY_REGIONS) == 38, len(STORY_REGIONS)
     assert sum(n for _, n, _ in REGIONS) == 38
     assert len(NUMBERS) == 6
     assert len(DATE_CHECK) == 7
+    assert len(UTC_ITEMS) == 6
+    for item in UTC_ITEMS:
+        assert re.match(r"^\d{2}:\d{2} ", item), ("UTC item needs HH:MM", item)
     for s in all_content_strings():
         assert "\u2026" not in s, s
         for bad in BANNED:
@@ -469,10 +535,14 @@ def check_content():
         assert c["src"].strip(), c["head"]
         assert c["tag"] in ("C", "R", "CL")
     assert TAN[0] > TAN[1] > TAN[2], "map land must be tan, not green"
-    cologne = [p for p in PINS if p[1] == "COLOGNE"][0]
-    assert (cologne[2], cologne[3]) == (6.96, 50.94)
-    for _, _, lon, lat in PINS:
+    assert [p[0] for p in PINS] == sorted(p[0] for p in PINS)
+    assert len({p[0] for p in PINS}) == len(PINS), "pin numbers unique"
+    assert 10 not in {p[0] for p in PINS}, "story 10 has no single place"
+    assert "COLOGNE" not in {p[1] for p in PINS}, "Cologne is an ALSO item"
+    for num, city, lon, lat, bx, by in PINS:
         assert -180 <= lon <= 180 and -60 <= lat <= 85
+        assert isinstance(bx, int) and isinstance(by, int)
+        assert 1 <= num <= 13
 
 
 def draw_badge_headline(draw, x, y, max_w, num, tag, head, head_font,
@@ -643,6 +713,10 @@ def render():
     d.text((mx + 8, my + 5), "WHERE IT HAPPENED", font=f_sect, fill=NAVY)
     map_x, map_y, map_w, map_h = mx + 6, my + 24, mw - 12, 84
     d.rectangle([map_x, map_y, map_x + map_w, map_y + map_h], fill=OCEAN)
+    # Land mask is drawn in MASK-LOCAL coords. (The old code drew the
+    # polygons with absolute coords into a map-sized mask, so the mask
+    # was empty and no land ever appeared.) Dots and the paste below use
+    # the same local frame.
     land = Image.new("L", (map_w, map_h), 0)
     ld = ImageDraw.Draw(land)
 
@@ -652,7 +726,9 @@ def render():
         return (px, py)
 
     for poly in CONTINENTS:
-        ld.polygon([proj(lon, lat) for lon, lat in poly], fill=255)
+        ld.polygon([((lon + 180) / 360.0 * map_w,
+                     (85 - lat) / 145.0 * map_h)
+                    for lon, lat in poly], fill=255)
     land_img = Image.new("RGB", (map_w, map_h), TAN)
     img.paste(land_img, (map_x, map_y), land)
     dots = ImageDraw.Draw(img)
@@ -660,17 +736,53 @@ def render():
         for gy in range(map_y + 3, map_y + map_h, 6):
             if land.getpixel((gx - map_x, gy - map_y)):
                 dots.ellipse([gx, gy, gx + 1, gy + 1], fill=TAN_DARK)
-    for num, city, lon, lat in PINS:
+    # Pin geometry, asserted on the DRAWN pixels before any pin is
+    # painted: badge centre on drawn land (tan or tan dot), badge whole
+    # inside the map panel, badge centres >= 2*radius+2 apart, leader
+    # lines clear of every other badge by >= 9 px.
+    pin_r = 8
+    centres = {}
+    for num, city, lon, lat, pbx, pby in PINS:
         px, py = proj(lon, lat)
         assert map_x <= px <= map_x + map_w and map_y <= py <= map_y + map_h
-        d.ellipse([px - 8, py - 8, px + 8, py + 8], fill=RED,
-                  outline=(255, 255, 255), width=1)
+        assert map_x + pin_r <= pbx <= map_x + map_w - pin_r
+        assert map_y + pin_r <= pby <= map_y + map_h - pin_r, \
+            ("badge outside map panel", num)
+        assert img.getpixel((pbx, pby)) in (TAN, TAN_DARK), \
+            ("badge centre not on drawn land", num, city)
+        centres[num] = (pbx, pby)
+    for (n1, (x1, y1)), (n2, (x2, y2)) in itertools.combinations(
+            centres.items(), 2):
+        assert math.hypot(x1 - x2, y1 - y2) >= 2 * pin_r + 2, \
+            ("pins too close", n1, n2)
+
+    def _seg_dist(cx, cy, ax, ay, bx, by):
+        dx, dy = bx - ax, by - ay
+        l2 = dx * dx + dy * dy
+        if l2 == 0:
+            return math.hypot(cx - ax, cy - ay)
+        t = max(0.0, min(1.0, ((cx - ax) * dx + (cy - ay) * dy) / l2))
+        return math.hypot(cx - (ax + t * dx), cy - (ay + t * dy))
+
+    for num, city, lon, lat, pbx, pby in PINS:
+        px, py = proj(lon, lat)
+        if math.hypot(pbx - px, pby - py) > 1.0:
+            for other, (ox, oy) in centres.items():
+                if other != num:
+                    assert _seg_dist(ox, oy, pbx, pby, px, py) >= 9, \
+                        ("leader line hits pin", num, other)
+            d.ellipse([px - 2, py - 2, px + 2, py + 2], fill=RED,
+                      outline=(255, 255, 255), width=1)
+            d.line([pbx, pby, px, py], fill=RED, width=1)
+    for num, city, lon, lat, pbx, pby in PINS:
+        d.ellipse([pbx - pin_r, pby - pin_r, pbx + pin_r, pby + pin_r],
+                  fill=RED, outline=(255, 255, 255), width=1)
         nf = font(SANS_B, 9)
         nb = d.textbbox((0, 0), str(num), font=nf)
-        d.text((px - (nb[2] - nb[0]) / 2 - nb[0],
-                py - (nb[3] - nb[1]) / 2 - nb[1]), str(num), font=nf,
+        d.text((pbx - (nb[2] - nb[0]) / 2 - nb[0],
+                pby - (nb[3] - nb[1]) / 2 - nb[1]), str(num), font=nf,
                fill=(255, 255, 255))
-    pin_legend = " ".join("%d %s" % (n, c) for n, c, _, _ in PINS)
+    pin_legend = " ".join("%d %s" % (n, c) for n, c, _, _, _, _ in PINS)
     for j, ln in enumerate(wrap(d, pin_legend, f_c_src, mw - 12, 2)):
         d.text((mx + 6, my + bh - 24 + j * 11), ln, font=f_c_src,
                fill=MUTED)
@@ -680,11 +792,17 @@ def render():
     d.rectangle([ax, by, ax + aw, by + bh], outline=NAVY, width=1)
     d.text((ax + 8, by + 5), "ALSO TODAY \u2014 25 MORE STORIES",
            font=f_sect, fill=NAVY)
+    # ALSO rows (r2 fix): 9 rows at pitch 12 from by+22. The old
+    # by+26/pitch-13 layout put row 9 glyphs at y 898..909, past the
+    # panel bottom border at by+bh=904, so the border cut the Eisenkot
+    # and Bitcoin lines. New last row: 886..897, 7 px clear of 904.
+    # Header glyphs end ~by+18, so by+22 leaves a 4 px gap.
+    assert by + 22 + 8 * 12 + 11 <= by + bh - 4, "ALSO last row too low"
     col_w2 = (aw - 16) / 3.0
     for i, item in enumerate(ALSO):
         col, row = divmod(i, 9)
         ix = ax + 8 + col * col_w2
-        iy = by + 26 + row * 13
+        iy = by + 22 + row * 12
         assert text_w(d, item, f_also) <= col_w2 - 4, ("ALSO too wide",
                                                        item)
         d.text((ix, iy), item, font=f_also, fill=INK)

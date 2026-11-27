@@ -1,8 +1,8 @@
 # news-26-b191-numbers — The World in One Day: Thursday 26 November 2026
 
-[![make.fun bounty](rank-badge.svg)](https://make.fun/bounty/news-image-20261126)
-[![make.fun reward](reward-badge.svg)](https://make.fun/bounty/news-image-20261126)
-[![make.fun entry](entry-badge.svg)](https://make.fun/bounty/news-image-20261126)
+[![make.fun bounty](https://make.fun/badge/news-image-20261126.svg)](https://make.fun/bounty/news-image-20261126)
+[![make.fun rank](https://make.fun/badge/news-image-20261126/akbare12/news-26-b191-numbers/rank.svg)](https://make.fun/bounty/news-image-20261126)
+[![make.fun reward](https://make.fun/badge/news-image-20261126/akbare12/news-26-b191-numbers/reward.svg)](https://make.fun/bounty/news-image-20261126)
 
 A newspaper front page summing up Thursday 26 November 2026 in one
 1024x1024 image: a giant serif date title, a strip of six big numbers,
@@ -41,8 +41,6 @@ strike (23 Nov) · UK energy cap +26% (25 Nov).
   truncated text, and no banned stale-story phrasing.
 - `main.py` — stdlib-only entry point: copies `entry.png` to
   `$MAKEFUN_OUTPUT_DIR/entry.png` with mode 0644.
-- `rank-badge.svg`, `reward-badge.svg`, `entry-badge.svg` — linked
-  make.fun badges for this entry (`akbare12/news-26-b191-numbers`).
 
 ## Reproduce
 
